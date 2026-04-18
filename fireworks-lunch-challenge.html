@@ -1,0 +1,1248 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fireworks Lunch Challenge</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Baloo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: 'Fredoka', sans-serif; }
+
+    /* ---------- Animations ---------- */
+    @keyframes fireworkBurst {
+      0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+    @keyframes willowBurst {
+      0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+      40%  { opacity: 1; }
+      100% { transform: translate(var(--tx), calc(var(--ty) + 140px)) scale(0.4); opacity: 0; }
+    }
+    @keyframes sparkleFloat {
+      0%   { transform: translateY(100%) rotate(0deg); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { transform: translateY(-150%) rotate(360deg); opacity: 0; }
+    }
+    @keyframes rainbowShift {
+      0%   { color: #FF006E; }
+      16%  { color: #FB5607; }
+      33%  { color: #FFBE0B; }
+      50%  { color: #8338EC; }
+      66%  { color: #3A86FF; }
+      83%  { color: #06FFA5; }
+      100% { color: #FF006E; }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.05); }
+    }
+    @keyframes rocketRise {
+      0%   { transform: translate(-50%, 0) rotate(-8deg); opacity: 0; }
+      10%  { opacity: 1; }
+      50%  { transform: translate(calc(-50% + 4px), calc(-1 * var(--rise))) rotate(8deg); }
+      90%  { opacity: 1; transform: translate(-50%, calc(-1 * var(--rise) - 8px)) rotate(-4deg); }
+      100% { opacity: 0; transform: translate(-50%, calc(-1 * var(--rise) - 8px)) rotate(0deg); }
+    }
+    @keyframes trailFall {
+      0%   { transform: translate(0, 0) scale(1); opacity: 0.9; }
+      100% { transform: translate(var(--drift, 0), 40px) scale(0.2); opacity: 0; }
+    }
+    @keyframes cardDrop {
+      0%   { transform: translateY(-30px) scale(0.5) rotate(-8deg); opacity: 0; }
+      60%  { transform: translateY(4px) scale(1.06) rotate(2deg); opacity: 1; }
+      100% { transform: translateY(0) scale(1) rotate(0); opacity: 1; }
+    }
+    @keyframes replayGlow {
+      0%, 100% { box-shadow: 0 0 0 rgba(255,255,255,0); }
+      50%      { box-shadow: 0 0 24px var(--glow, #FFD700); }
+    }
+    @keyframes streakPop {
+      0%   { transform: scale(0); opacity: 0; }
+      40%  { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes streakBounce {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-3px); }
+    }
+    @keyframes milestoneFlash {
+      0%   { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      20%  { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+      80%  { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+    }
+    @keyframes modalIn {
+      0%   { transform: translateY(20px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    /* ---------- Base classes ---------- */
+    .firework-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9998;
+      font-size: 28px;
+      will-change: transform, opacity;
+    }
+    .rainbow-text { animation: rainbowShift 4s linear infinite; font-weight: 700; }
+    .pulse-anim   { animation: pulse 1s ease-in-out infinite; }
+
+    #stars-canvas {
+      position: fixed; inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #app { position: relative; z-index: 1; }
+
+    #add-firework-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(255, 0, 110, 0.5) !important;
+    }
+    #add-firework-btn:active:not(:disabled) { transform: translateY(0); }
+    .icon-btn {
+      background: rgba(255,255,255,0.08);
+      color: #e9dcff;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 9999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: inherit;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.14); }
+    .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .milestone-flag {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 10px; height: 10px;
+      background: #3a2a7a;
+      border: 2px solid #6b5ba8;
+      border-radius: 50%;
+      transition: all 0.4s ease;
+      z-index: 2;
+    }
+    .milestone-flag.reached {
+      background: #FFD700;
+      border-color: #fff;
+      box-shadow: 0 0 12px #FFD700;
+      transform: translate(-50%, -50%) scale(1.2);
+    }
+
+    /* Gallery cards */
+    .fw-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 14px 12px;
+      min-height: 140px;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      animation: cardDrop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      overflow: hidden;
+    }
+    .fw-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 30%, var(--glow, #FFD700) 0%, transparent 60%);
+      opacity: 0.18;
+      pointer-events: none;
+    }
+    .fw-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--glow, rgba(255,255,255,0.25));
+      animation: replayGlow 1.2s ease-in-out infinite;
+    }
+    .fw-emoji {
+      font-size: 36px;
+      filter: drop-shadow(0 0 10px var(--glow, #FFD700));
+      position: relative; z-index: 1;
+    }
+    .fw-reason {
+      font-family: 'Baloo 2', sans-serif;
+      color: #f0e6ff;
+      font-size: 12.5px;
+      line-height: 1.3;
+      text-align: center;
+      position: relative; z-index: 1;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .fw-meta {
+      font-size: 10.5px;
+      color: #9d8ec6;
+      margin-top: auto;
+      position: relative; z-index: 1;
+      letter-spacing: 0.3px;
+    }
+    .fw-card.empty-slot {
+      background: transparent;
+      border: 2px dashed rgba(255,255,255,0.08);
+      animation: none;
+      cursor: default;
+    }
+    .fw-card.empty-slot::before { display: none; }
+    .fw-card.empty-slot .fw-emoji { font-size: 28px; opacity: 0.25; filter: none; }
+    .fw-card.empty-slot .fw-reason { color: #5a4b86; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(10, 5, 30, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 10000;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      background: linear-gradient(135deg, #2d1b69, #1a1040);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+      padding: 28px 24px;
+      max-width: 480px; width: 100%;
+      animation: modalIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .modal-card h3 {
+      color: #fff; font-size: 22px; font-weight: 700;
+      text-align: center; margin-bottom: 4px;
+    }
+    .modal-card p.sub {
+      color: #b8a9d4; font-size: 14px; text-align: center;
+      margin-bottom: 20px; font-family: 'Baloo 2', sans-serif;
+    }
+    .reason-input {
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #fff;
+      font-size: 16px;
+      font-family: 'Baloo 2', sans-serif;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .reason-input:focus { border-color: #FF006E; }
+    .reason-input::placeholder { color: #7c6b9e; }
+    .quick-reasons {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin-top: 14px; margin-bottom: 20px;
+      justify-content: center;
+    }
+    .quick-chip {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #e9dcff;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .quick-chip:hover {
+      background: rgba(255,0,110,0.2);
+      border-color: #FF006E;
+      color: #fff;
+    }
+    .modal-actions { display: flex; gap: 10px; }
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, #FF006E, #FB5607);
+      color: #fff; font-weight: 700;
+      border: none; border-radius: 14px;
+      padding: 14px; font-size: 16px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: #e9dcff; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 14px 20px; font-size: 15px;
+      cursor: pointer; font-family: inherit;
+      transition: background 0.15s ease;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); }
+
+    .settings-field { margin-bottom: 16px; }
+    .settings-field label {
+      display: block; color: #b8a9d4; font-size: 12px;
+      letter-spacing: 0.5px; text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .streak-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: linear-gradient(135deg, #FB5607, #FFBE0B);
+      color: #1a1040;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 14px;
+      animation: streakPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), streakBounce 1s ease-in-out infinite 0.4s;
+      box-shadow: 0 4px 16px rgba(251, 86, 7, 0.4);
+    }
+
+    .milestone-overlay {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, #FFD700, #FF006E);
+      color: #1a1040;
+      font-weight: 800;
+      font-size: 28px;
+      padding: 18px 36px;
+      border-radius: 20px;
+      z-index: 9999;
+      pointer-events: none;
+      animation: milestoneFlash 1.6s ease-out forwards;
+      box-shadow: 0 20px 60px rgba(255, 215, 0, 0.4);
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .rocket {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      font-size: 36px;
+      pointer-events: none;
+      z-index: 9997;
+      animation: rocketRise 0.55s ease-out forwards;
+    }
+    .trail-spark {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9996;
+      font-size: 14px;
+      animation: trailFall 0.8s ease-out forwards;
+    }
+
+    .fw-card .replay-hint {
+      position: absolute; top: 6px; right: 8px;
+      font-size: 10px; color: rgba(255,255,255,0.5);
+      opacity: 0; transition: opacity 0.2s ease;
+      z-index: 2;
+    }
+    .fw-card:hover .replay-hint { opacity: 1; }
+
+    .detail-modal .fw-big {
+      font-size: 80px;
+      text-align: center;
+      filter: drop-shadow(0 0 20px var(--glow, #FFD700));
+      margin-bottom: 8px;
+    }
+    .detail-modal .num-badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.1);
+      color: #FFD700;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .detail-modal .reason-big {
+      color: #fff; font-size: 20px; font-weight: 600;
+      text-align: center; font-family: 'Baloo 2', sans-serif;
+      margin-bottom: 8px;
+      word-break: break-word;
+    }
+    .detail-modal .time-big {
+      color: #b8a9d4; font-size: 13px; text-align: center;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 500px) {
+      .gallery-grid { grid-template-columns: repeat(2, 1fr) !important; }
+    }
+  </style>
+</head>
+<body style="background: #0a0520;">
+
+  <canvas id="stars-canvas"></canvas>
+
+  <div id="app" class="h-full w-full overflow-auto">
+    <header class="relative overflow-hidden" style="background: linear-gradient(135deg, #2d1b69 0%, #1a1040 50%, #0d2137 100%); padding: 24px 20px;">
+      <div class="absolute inset-0 opacity-20 pointer-events-none">
+        <div style="position:absolute;top:10%;left:5%;font-size:24px;">🎆</div>
+        <div style="position:absolute;top:20%;right:10%;font-size:20px;">✨</div>
+        <div style="position:absolute;bottom:15%;left:15%;font-size:18px;">🎇</div>
+        <div style="position:absolute;top:30%;right:25%;font-size:22px;">🌟</div>
+        <div style="position:absolute;bottom:20%;right:8%;font-size:20px;">💫</div>
+      </div>
+
+      <div class="relative flex justify-end gap-2 max-w-2xl mx-auto mb-1">
+        <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Toggle sound">
+          <i data-lucide="volume-2" style="width:14px;height:14px;"></i>
+          <span id="sound-label">Sound</span>
+        </button>
+        <button class="icon-btn" onclick="openSettings()" title="Edit settings">
+          <i data-lucide="settings" style="width:14px;height:14px;"></i>
+          <span>Edit</span>
+        </button>
+      </div>
+
+      <div class="relative text-center max-w-2xl mx-auto">
+        <div style="font-size:40px;margin-bottom:4px;">🥽</div>
+        <h1 id="page-title" class="font-bold rainbow-text" style="font-size: 32px; letter-spacing: 1px;">Fireworks Lunch Challenge</h1>
+        <p id="goal-description" style="color: #b8a9d4; font-size: 15px; margin-top: 6px; font-family: 'Baloo 2', sans-serif;">Follow directions together to earn fireworks!</p>
+        <div id="reward-badge" class="inline-flex items-center gap-2 mt-3 px-4 py-2 rounded-full" style="background: linear-gradient(135deg, #FFD700, #FFA500); color: #1a1040; font-weight: 600; font-size: 14px;">
+          <span>🏆</span> <span id="reward-text">Open Lunch in VR for Everyone!</span> <span>🎉</span>
+        </div>
+        <p style="color: #7c6b9e; font-size: 12px; margin-top: 8px;">
+          Earn <strong style="color:#FF006E;"><span id="goal-num-badge">10</span> 🎆</strong> to unlock the class reward!
+        </p>
+      </div>
+    </header>
+
+    <div class="max-w-2xl mx-auto px-4 mt-8 pb-8">
+      <div class="rounded-2xl p-6 sm:p-8 text-center" style="background: rgba(36, 22, 84, 0.7); border: 2px solid #3a2a7a; backdrop-filter: blur(4px);">
+
+        <p style="color: #b8a9d4; font-size: 14px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px;">Class Progress</p>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 12px;">
+          <span id="fireworks-count" style="font-size: 64px; font-weight: bold; color: #FFD700;">0</span>
+          <span style="font-size: 48px;">🎆</span>
+        </div>
+        <div style="font-size: 22px; color: #b8a9d4; margin-bottom: 14px;">
+          out of <span style="font-weight: bold; color: #FF006E;" id="goal-display">10</span>
+        </div>
+
+        <div id="streak-slot" style="min-height: 32px; margin-bottom: 14px;"></div>
+
+        <div class="rounded-full relative mb-6" style="height: 16px; background: #1a1040; overflow: visible;">
+          <div id="progress-bar" class="rounded-full" style="width: 0%; height: 100%; background: linear-gradient(90deg, #FF006E, #7c3aed, #3A86FF); transition: width 0.6s ease; box-shadow: 0 0 20px rgba(255, 0, 110, 0.6); position: relative; z-index: 1;"></div>
+          <div id="milestone-container"></div>
+        </div>
+
+        <button id="add-firework-btn" onclick="openReasonModal()" class="rounded-2xl px-8 py-6 font-bold text-white flex items-center justify-center gap-3 mx-auto"
+                style="background: linear-gradient(135deg, #FF006E, #FB5607); font-size: 20px; border: none; cursor: pointer; box-shadow: 0 8px 32px rgba(255, 0, 110, 0.3); transition: all 0.3s ease;">
+          <i data-lucide="zap" style="width: 28px; height: 28px;"></i> Add Firework!
+        </button>
+
+        <div style="margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <button id="undo-btn" class="icon-btn" onclick="undoLast()" disabled>
+            <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i> Undo last
+          </button>
+          <button class="icon-btn" onclick="confirmReset()">
+            <i data-lucide="trash-2" style="width:14px;height:14px;"></i> Reset
+          </button>
+        </div>
+
+        <div id="reward-container" class="hidden mt-8 rounded-2xl p-6 pulse-anim"
+             style="background: linear-gradient(135deg, #FFD700, #FFA500);">
+          <div style="font-size: 48px; margin-bottom: 12px;">🥽</div>
+          <p class="font-bold text-lg" style="color: #1a1040; margin-bottom: 4px;">GOAL REACHED!</p>
+          <p id="reward-message" style="color: #1a1040; font-size: 18px; font-weight: 600;">Open Lunch in VR for Everyone!</p>
+        </div>
+      </div>
+
+      <div style="margin-top: 28px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+          <h2 style="color: #fff; font-size: 22px; font-weight: 700; letter-spacing: 0.5px;">✨ Our Fireworks</h2>
+          <span id="gallery-count" style="color: #b8a9d4; font-size: 14px;">0 earned</span>
+        </div>
+        <div id="gallery-grid" class="gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="reason-modal" class="modal-backdrop" style="display: none;" onclick="if(event.target===this)closeReasonModal()">
+    <div class="modal-card">
+      <h3>🎆 What did we earn this for?</h3>
+      <p class="sub">Give this firework a reason to celebrate.</p>
+      <input id="reason-input" class="reason-input" type="text" maxlength="120" placeholder="e.g. Listened the first time" />
+      <div class="quick-reasons" id="quick-reasons"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeReasonModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmFirework()">
+          <i data-lucide="rocket" style="width:18px;height:18px;"></i> Launch!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop" style="display: none;" onclick="if(event.target===this)closeSettings()">
+    <div class="modal-card">
+      <h3>⚙️ Edit Challenge</h3>
+      <p class="sub">Customize the goal and reward.</p>
+      <div class="settings-field">
+        <label>Title</label>
+        <input id="title-input" class="reason-input" type="text" maxlength="60" />
+      </div>
+      <div class="settings-field">
+        <label>Description</label>
+        <input id="desc-input" class="reason-input" type="text" maxlength="120" />
+      </div>
+      <div class="settings-field">
+        <label>Reward</label>
+        <input id="reward-input" class="reason-input" type="text" maxlength="80" />
+      </div>
+      <div class="settings-field">
+        <label>Goal (fireworks to earn)</label>
+        <input id="goal-input" class="reason-input" type="number" min="1" max="100" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeSettings()">Cancel</button>
+        <button class="btn-primary" onclick="saveSettings()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detail-modal" class="modal-backdrop detail-modal" style="display: none;" onclick="if(event.target===this)closeDetail()">
+    <div class="modal-card" id="detail-card">
+      <div class="fw-big" id="detail-emoji">🎆</div>
+      <div class="text-center">
+        <span class="num-badge" id="detail-num">Firework #1</span>
+      </div>
+      <div class="reason-big" id="detail-reason"></div>
+      <div class="time-big" id="detail-time"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeDetail()">Close</button>
+        <button class="btn-primary" onclick="replayFromDetail()">
+          <i data-lucide="sparkles" style="width:18px;height:18px;"></i> Replay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================
+    // CONFIG
+    // =====================================================================
+    const STORAGE_KEY = 'fireworks_lunch_challenge_v2';
+
+    const DEFAULT_STATE = {
+      title: 'Fireworks Lunch Challenge',
+      description: 'Follow directions together to earn fireworks!',
+      reward_text: 'Open Lunch in VR for Everyone!',
+      goal: 10,
+      sound_enabled: true,
+      fireworks: [],
+      milestones_hit: [],
+    };
+
+    const FIREWORK_STYLES = [
+      { name: 'chrysanthemum', emoji: '🎆', pattern: 'radial',  color: '#FF006E', particles: 20 },
+      { name: 'willow',        emoji: '🎇', pattern: 'willow',  color: '#FFBE0B', particles: 16 },
+      { name: 'peony',         emoji: '✨', pattern: 'dense',   color: '#8338EC', particles: 32 },
+      { name: 'crackling',     emoji: '💥', pattern: 'multi',   color: '#FB5607', particles: 14 },
+      { name: 'starburst',     emoji: '🌟', pattern: 'star',    color: '#3A86FF', particles: 10 },
+      { name: 'cosmic',        emoji: '💫', pattern: 'radial',  color: '#06FFA5', particles: 24 },
+    ];
+
+    const QUICK_REASONS = [
+      '🙏 Courtesy',
+      '✅ Responsibility',
+      '🧘 Self-governance',
+      '💎 Honesty',
+      '🦁 Courage',
+      '🫶 Service',
+      '🧗 Perseverance',
+    ];
+
+    // =====================================================================
+    // STATE
+    // =====================================================================
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...DEFAULT_STATE, ...parsed };
+        }
+      } catch (e) {}
+      return { ...DEFAULT_STATE, fireworks: [], milestones_hit: [] };
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function goalReached() { return state.fireworks.length >= state.goal; }
+
+    // =====================================================================
+    // AUDIO
+    // =====================================================================
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!state.sound_enabled) return null;
+      if (!audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        catch (e) { return null; }
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playLaunch() {
+      const ctx = ensureAudio(); if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1400, ctx.currentTime + 0.5);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass'; filt.frequency.value = 2200;
+      osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.55);
+    }
+    function playBurst() {
+      const ctx = ensureAudio(); if (!ctx) return;
+      const bufferSize = Math.floor(ctx.sampleRate * 0.4);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+      }
+      const noise = ctx.createBufferSource(); noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass'; filter.frequency.value = 900; filter.Q.value = 0.8;
+      const nGain = ctx.createGain(); nGain.gain.value = 0.35;
+      noise.connect(filter); filter.connect(nGain); nGain.connect(ctx.destination);
+      noise.start();
+
+      const osc = ctx.createOscillator();
+      const oGain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.25);
+      oGain.gain.setValueAtTime(0.4, ctx.currentTime);
+      oGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.connect(oGain); oGain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.3);
+    }
+    function playMilestone() {
+      const ctx = ensureAudio(); if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        const t = ctx.currentTime + i * 0.08;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.4);
+      });
+    }
+    function playFanfare() {
+      const ctx = ensureAudio(); if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+      notes.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        const t = ctx.currentTime + i * 0.12;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(0.25, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 1);
+      });
+    }
+
+    // =====================================================================
+    // NIGHT SKY BACKGROUND
+    // =====================================================================
+    const canvas = document.getElementById('stars-canvas');
+    const cctx = canvas.getContext('2d');
+    let stars = [];
+    let shootingStars = [];
+    let starDensity = 0.5;
+
+    function sizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      initStars();
+    }
+    function initStars() {
+      const count = 60 + Math.floor(starDensity * 120);
+      stars = new Array(count).fill(0).map(() => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.4 + 0.3,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.5 + Math.random() * 1.5,
+        tint: Math.random() > 0.85 ? ['#FF006E','#3A86FF','#FFBE0B','#06FFA5'][Math.floor(Math.random()*4)] : '#ffffff'
+      }));
+    }
+    function drawStars(t) {
+      cctx.clearRect(0, 0, canvas.width, canvas.height);
+      const grad = cctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#0a0520');
+      grad.addColorStop(0.5, '#130830');
+      grad.addColorStop(1, '#05021a');
+      cctx.fillStyle = grad;
+      cctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const s of stars) {
+        const twinkle = 0.5 + 0.5 * Math.sin(t * 0.002 * s.speed + s.phase);
+        cctx.globalAlpha = 0.3 + twinkle * 0.7;
+        cctx.fillStyle = s.tint;
+        cctx.shadowBlur = 6 * twinkle;
+        cctx.shadowColor = s.tint;
+        cctx.beginPath();
+        cctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        cctx.fill();
+      }
+      cctx.shadowBlur = 0;
+      cctx.globalAlpha = 1;
+
+      shootingStars = shootingStars.filter(ss => {
+        ss.life += 1;
+        ss.x += ss.vx; ss.y += ss.vy;
+        const alpha = Math.max(0, 1 - ss.life / 60);
+        cctx.globalAlpha = alpha;
+        cctx.strokeStyle = '#fff';
+        cctx.lineWidth = 2;
+        cctx.beginPath();
+        cctx.moveTo(ss.x, ss.y);
+        cctx.lineTo(ss.x - ss.vx * 5, ss.y - ss.vy * 5);
+        cctx.stroke();
+        cctx.globalAlpha = 1;
+        return ss.life < 60;
+      });
+
+      if (Math.random() < 0.002 + starDensity * 0.003) {
+        shootingStars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height * 0.5,
+          vx: 4 + Math.random() * 4,
+          vy: 1 + Math.random() * 2,
+          life: 0
+        });
+      }
+    }
+    function loopStars(t) {
+      drawStars(t);
+      requestAnimationFrame(loopStars);
+    }
+    window.addEventListener('resize', sizeCanvas);
+    sizeCanvas();
+    requestAnimationFrame(loopStars);
+
+    function updateStarDensity() {
+      const ratio = Math.min(1, state.fireworks.length / state.goal);
+      const target = 0.3 + ratio * 0.9;
+      if (Math.abs(target - starDensity) > 0.15) {
+        starDensity = target;
+        initStars();
+      }
+    }
+
+    // =====================================================================
+    // FIREWORK BURST ANIMATIONS
+    // =====================================================================
+    function burstAt(x, y, style) {
+      const palette = pickPalette(style.color);
+
+      if (style.pattern === 'radial') {
+        for (let i = 0; i < style.particles; i++) {
+          const angle = (Math.PI * 2 * i) / style.particles;
+          const speed = 220 + Math.random() * 80;
+          spawnParticle(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed,
+            palette[i % palette.length], 'fireworkBurst', 0.9);
+        }
+      } else if (style.pattern === 'willow') {
+        for (let i = 0; i < style.particles; i++) {
+          const angle = (Math.PI * 2 * i) / style.particles;
+          const speed = 140 + Math.random() * 60;
+          spawnParticle(x, y,
+            Math.cos(angle) * speed, Math.sin(angle) * speed - 50,
+            palette[i % palette.length], 'willowBurst', 1.4, '✦');
+        }
+      } else if (style.pattern === 'dense') {
+        for (let i = 0; i < style.particles; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 120 + Math.random() * 180;
+          spawnParticle(x, y,
+            Math.cos(angle) * speed, Math.sin(angle) * speed,
+            palette[i % palette.length], 'fireworkBurst', 0.7 + Math.random() * 0.4);
+        }
+      } else if (style.pattern === 'multi') {
+        for (let i = 0; i < style.particles; i++) {
+          const angle = (Math.PI * 2 * i) / style.particles;
+          spawnParticle(x, y, Math.cos(angle) * 180, Math.sin(angle) * 180,
+            palette[i % palette.length], 'fireworkBurst', 0.7);
+        }
+        for (let k = 0; k < 4; k++) {
+          setTimeout(() => {
+            const off = 80 + Math.random() * 50;
+            const a = Math.random() * Math.PI * 2;
+            const sx = x + Math.cos(a) * off;
+            const sy = y + Math.sin(a) * off;
+            for (let i = 0; i < 8; i++) {
+              const angle = (Math.PI * 2 * i) / 8;
+              spawnParticle(sx, sy, Math.cos(angle) * 90, Math.sin(angle) * 90,
+                palette[i % palette.length], 'fireworkBurst', 0.5, '•');
+            }
+          }, 150 + k * 80);
+        }
+      } else if (style.pattern === 'star') {
+        const points = 5;
+        for (let i = 0; i < points; i++) {
+          const base = (Math.PI * 2 * i) / points - Math.PI / 2;
+          for (let j = 0; j < style.particles; j++) {
+            const dist = 60 + j * 22;
+            spawnParticle(x, y, Math.cos(base) * dist * 5, Math.sin(base) * dist * 5,
+              palette[j % palette.length], 'fireworkBurst', 0.9, '★');
+          }
+        }
+      }
+    }
+    function pickPalette(baseColor) {
+      return ['#FFD700','#FF006E','#FB5607','#FFBE0B','#8338EC','#3A86FF','#06FFA5','#ffffff']
+        .sort(() => Math.random() - 0.5).slice(0, 5).concat([baseColor]);
+    }
+    function spawnParticle(x, y, dx, dy, color, animName, duration, glyph) {
+      const p = document.createElement('div');
+      p.className = 'firework-particle';
+      p.textContent = glyph || '✦';
+      p.style.color = color;
+      p.style.textShadow = `0 0 10px ${color}`;
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.setProperty('--tx', dx + 'px');
+      p.style.setProperty('--ty', dy + 'px');
+      p.style.animation = `${animName} ${duration}s ease-out forwards`;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), duration * 1000 + 50);
+    }
+
+    function launchRocket(targetX, targetY, onBurst) {
+      const rocket = document.createElement('div');
+      rocket.className = 'rocket';
+      rocket.textContent = '🚀';
+      const rise = Math.max(window.innerHeight - targetY, 100);
+      rocket.style.setProperty('--rise', rise + 'px');
+      rocket.style.left = targetX + 'px';
+      document.body.appendChild(rocket);
+
+      const trailInterval = setInterval(() => {
+        const rect = rocket.getBoundingClientRect();
+        const spark = document.createElement('div');
+        spark.className = 'trail-spark';
+        spark.textContent = ['✨','•','·'][Math.floor(Math.random()*3)];
+        spark.style.color = ['#FFD700','#FF006E','#FFBE0B'][Math.floor(Math.random()*3)];
+        spark.style.left = (rect.left + rect.width/2 + (Math.random()-0.5)*16) + 'px';
+        spark.style.top = (rect.top + rect.height*0.7) + 'px';
+        spark.style.setProperty('--drift', ((Math.random()-0.5)*20) + 'px');
+        document.body.appendChild(spark);
+        setTimeout(() => spark.remove(), 800);
+      }, 30);
+
+      playLaunch();
+      setTimeout(() => {
+        clearInterval(trailInterval);
+        rocket.remove();
+        onBurst();
+      }, 520);
+    }
+
+    // =====================================================================
+    // CONFETTI
+    // =====================================================================
+    let celebrationInterval = null;
+    function launchConfetti() {
+      const colors = ['#FFD700','#FF006E','#FB5607','#FFBE0B','#8338EC','#3A86FF','#06FFA5'];
+      for (let i = 0; i < 60; i++) {
+        const piece = document.createElement('div');
+        piece.style.position = 'fixed';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.top  = '-10px';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        piece.style.width  = (8 + Math.random() * 12) + 'px';
+        piece.style.height = (8 + Math.random() * 12) + 'px';
+        piece.style.pointerEvents = 'none';
+        piece.style.zIndex = '9999';
+        piece.style.animation = `sparkleFloat ${2 + Math.random() * 2}s ease-out forwards`;
+        piece.style.animationDelay = (Math.random() * 0.5) + 's';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 5000);
+      }
+    }
+    function celebrateGoal() {
+      playFanfare();
+      launchConfetti();
+      const positions = [0.2, 0.4, 0.5, 0.6, 0.8];
+      positions.forEach((px, i) => {
+        setTimeout(() => {
+          const x = window.innerWidth * px;
+          const y = window.innerHeight * (0.25 + Math.random() * 0.2);
+          launchRocket(x, y, () => {
+            playBurst();
+            burstAt(x, y, FIREWORK_STYLES[i % FIREWORK_STYLES.length]);
+          });
+        }, i * 250);
+      });
+      if (!celebrationInterval) {
+        celebrationInterval = setInterval(() => {
+          const x = window.innerWidth * (0.15 + Math.random() * 0.7);
+          const y = window.innerHeight * (0.2 + Math.random() * 0.3);
+          launchRocket(x, y, () => {
+            playBurst();
+            burstAt(x, y, FIREWORK_STYLES[Math.floor(Math.random() * FIREWORK_STYLES.length)]);
+          });
+          launchConfetti();
+        }, 1200);
+      }
+    }
+    function stopCelebration() {
+      if (celebrationInterval) { clearInterval(celebrationInterval); celebrationInterval = null; }
+    }
+    function showMilestoneOverlay(text) {
+      const el = document.createElement('div');
+      el.className = 'milestone-overlay';
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1700);
+    }
+
+    // =====================================================================
+    // CORE ACTIONS
+    // =====================================================================
+    function openReasonModal() {
+      if (goalReached()) return;
+      document.getElementById('reason-input').value = '';
+      document.getElementById('reason-modal').style.display = 'flex';
+      setTimeout(() => document.getElementById('reason-input').focus(), 100);
+    }
+    function closeReasonModal() {
+      document.getElementById('reason-modal').style.display = 'none';
+    }
+    function confirmFirework() {
+      const inp = document.getElementById('reason-input');
+      const reason = (inp.value || '').trim() || 'For being awesome';
+      closeReasonModal();
+      addFirework(reason);
+    }
+    function addFirework(reason) {
+      if (goalReached()) return;
+      const styleIdx = Math.floor(Math.random() * FIREWORK_STYLES.length);
+      const style = FIREWORK_STYLES[styleIdx];
+      const fw = {
+        id: 'fw_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        reason, timestamp: Date.now(), style_index: styleIdx,
+      };
+      state.fireworks.push(fw);
+      saveState();
+
+      const tx = window.innerWidth * (0.25 + Math.random() * 0.5);
+      const ty = window.innerHeight * (0.25 + Math.random() * 0.15);
+      launchRocket(tx, ty, () => {
+        playBurst();
+        burstAt(tx, ty, style);
+        render();
+        checkMilestones();
+        if (goalReached()) celebrateGoal();
+      });
+    }
+    function checkMilestones() {
+      if (goalReached()) return;
+      const ratio = state.fireworks.length / state.goal;
+      const milestones = [
+        { pct: 0.25, msg: '✨ Off to a great start!' },
+        { pct: 0.50, msg: '🔥 Halfway there!' },
+        { pct: 0.75, msg: '🚀 Almost at the goal!' },
+      ];
+      for (const m of milestones) {
+        if (ratio >= m.pct && !state.milestones_hit.includes(m.pct)) {
+          state.milestones_hit.push(m.pct);
+          saveState();
+          setTimeout(() => {
+            showMilestoneOverlay(m.msg);
+            playMilestone();
+            for (let k = 0; k < 3; k++) {
+              setTimeout(() => {
+                const x = window.innerWidth * (0.3 + Math.random() * 0.4);
+                const y = window.innerHeight * 0.45;
+                burstAt(x, y, FIREWORK_STYLES[Math.floor(Math.random() * FIREWORK_STYLES.length)]);
+              }, k * 200);
+            }
+          }, 300);
+        }
+      }
+    }
+    function undoLast() {
+      if (state.fireworks.length === 0) return;
+      state.fireworks.pop();
+      const ratio = state.fireworks.length / state.goal;
+      state.milestones_hit = state.milestones_hit.filter(p => ratio >= p);
+      stopCelebration();
+      saveState();
+      render();
+    }
+    function confirmReset() {
+      if (state.fireworks.length === 0) { reset(); return; }
+      if (confirm('Reset all fireworks? This will clear the gallery.')) reset();
+    }
+    function reset() {
+      stopCelebration();
+      state.fireworks = [];
+      state.milestones_hit = [];
+      saveState();
+      render();
+    }
+
+    // =====================================================================
+    // STREAK
+    // =====================================================================
+    function calcStreak() {
+      const fws = state.fireworks;
+      if (fws.length < 2) return 0;
+      const now = Date.now();
+      if (now - fws[fws.length - 1].timestamp > 45000) return 0;
+      let streak = 1;
+      for (let i = fws.length - 1; i > 0; i--) {
+        if (fws[i].timestamp - fws[i - 1].timestamp <= 45000) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    // =====================================================================
+    // RENDER
+    // =====================================================================
+    function timeAgo(ts) {
+      const s = Math.floor((Date.now() - ts) / 1000);
+      if (s < 10) return 'just now';
+      if (s < 60) return s + 's ago';
+      const m = Math.floor(s / 60);
+      if (m < 60) return m + 'm ago';
+      const h = Math.floor(m / 60);
+      if (h < 24) return h + 'h ago';
+      return Math.floor(h / 24) + 'd ago';
+    }
+
+    function render() {
+      document.getElementById('page-title').textContent = state.title;
+      document.getElementById('goal-description').textContent = state.description;
+      document.getElementById('reward-text').textContent = state.reward_text;
+      document.getElementById('reward-message').textContent = state.reward_text;
+      document.getElementById('goal-display').textContent = state.goal;
+      document.getElementById('goal-num-badge').textContent = state.goal;
+
+      const earned = state.fireworks.length;
+      const reached = goalReached();
+      const pct = Math.min(100, (earned / state.goal) * 100);
+      document.getElementById('fireworks-count').textContent = earned;
+      document.getElementById('progress-bar').style.width = pct + '%';
+      renderMilestoneFlags();
+
+      const btn = document.getElementById('add-firework-btn');
+      if (reached) {
+        document.getElementById('reward-container').classList.remove('hidden');
+        btn.disabled = true; btn.style.opacity = '0.5'; btn.style.cursor = 'default';
+      } else {
+        document.getElementById('reward-container').classList.add('hidden');
+        btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer';
+      }
+
+      document.getElementById('undo-btn').disabled = earned === 0;
+
+      const streak = calcStreak();
+      const slot = document.getElementById('streak-slot');
+      slot.innerHTML = '';
+      if (streak >= 3 && !reached) {
+        const chip = document.createElement('div');
+        chip.className = 'streak-chip';
+        chip.innerHTML = `🔥 On a roll — ${streak} in a row!`;
+        slot.appendChild(chip);
+      }
+
+      renderGallery();
+      document.getElementById('sound-label').textContent = state.sound_enabled ? 'Sound' : 'Muted';
+      const soundIcon = document.querySelector('#sound-btn i');
+      if (soundIcon) soundIcon.setAttribute('data-lucide', state.sound_enabled ? 'volume-2' : 'volume-x');
+      document.getElementById('gallery-count').textContent = `${earned} earned`;
+
+      updateStarDensity();
+      if (window.lucide) lucide.createIcons();
+    }
+    function renderMilestoneFlags() {
+      const container = document.getElementById('milestone-container');
+      container.innerHTML = '';
+      [0.25, 0.5, 0.75].forEach(pct => {
+        const ratio = state.fireworks.length / state.goal;
+        const flag = document.createElement('div');
+        flag.className = 'milestone-flag' + (ratio >= pct ? ' reached' : '');
+        flag.style.left = (pct * 100) + '%';
+        container.appendChild(flag);
+      });
+    }
+    function renderGallery() {
+      const grid = document.getElementById('gallery-grid');
+      grid.innerHTML = '';
+      const total = state.goal;
+      for (let i = 0; i < total; i++) {
+        const fw = state.fireworks[i];
+        const card = document.createElement('div');
+        if (!fw) {
+          card.className = 'fw-card empty-slot';
+          card.innerHTML = `
+            <div class="fw-emoji">🎇</div>
+            <div class="fw-reason">Empty</div>
+            <div class="fw-meta">#${i + 1}</div>
+          `;
+        } else {
+          const style = FIREWORK_STYLES[fw.style_index] || FIREWORK_STYLES[0];
+          card.className = 'fw-card';
+          card.style.setProperty('--glow', style.color);
+          card.innerHTML = `
+            <div class="replay-hint">tap</div>
+            <div class="fw-emoji">${style.emoji}</div>
+            <div class="fw-reason">${escapeHtml(fw.reason)}</div>
+            <div class="fw-meta">#${i + 1} · ${timeAgo(fw.timestamp)}</div>
+          `;
+          card.onclick = () => openDetail(fw.id);
+        }
+        grid.appendChild(card);
+      }
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    // =====================================================================
+    // DETAIL POPUP
+    // =====================================================================
+    let detailFireworkId = null;
+    function openDetail(id) {
+      const fw = state.fireworks.find(f => f.id === id);
+      if (!fw) return;
+      const idx = state.fireworks.indexOf(fw);
+      const style = FIREWORK_STYLES[fw.style_index] || FIREWORK_STYLES[0];
+      detailFireworkId = id;
+      const card = document.getElementById('detail-card');
+      card.style.setProperty('--glow', style.color);
+      document.getElementById('detail-emoji').textContent = style.emoji;
+      document.getElementById('detail-emoji').style.setProperty('--glow', style.color);
+      document.getElementById('detail-num').textContent = `Firework #${idx + 1}`;
+      document.getElementById('detail-reason').textContent = fw.reason;
+      const d = new Date(fw.timestamp);
+      document.getElementById('detail-time').textContent =
+        d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      document.getElementById('detail-modal').style.display = 'flex';
+    }
+    function closeDetail() {
+      document.getElementById('detail-modal').style.display = 'none';
+      detailFireworkId = null;
+    }
+    function replayFromDetail() {
+      const fw = state.fireworks.find(f => f.id === detailFireworkId);
+      if (!fw) return;
+      closeDetail();
+      const style = FIREWORK_STYLES[fw.style_index] || FIREWORK_STYLES[0];
+      const tx = window.innerWidth * (0.3 + Math.random() * 0.4);
+      const ty = window.innerHeight * (0.25 + Math.random() * 0.15);
+      launchRocket(tx, ty, () => {
+        playBurst();
+        burstAt(tx, ty, style);
+      });
+    }
+
+    // =====================================================================
+    // SETTINGS
+    // =====================================================================
+    function openSettings() {
+      document.getElementById('title-input').value = state.title;
+      document.getElementById('desc-input').value = state.description;
+      document.getElementById('reward-input').value = state.reward_text;
+      document.getElementById('goal-input').value = state.goal;
+      document.getElementById('settings-modal').style.display = 'flex';
+    }
+    function closeSettings() {
+      document.getElementById('settings-modal').style.display = 'none';
+    }
+    function saveSettings() {
+      const newGoal = parseInt(document.getElementById('goal-input').value, 10);
+      state.title = (document.getElementById('title-input').value || '').trim() || state.title;
+      state.description = (document.getElementById('desc-input').value || '').trim() || state.description;
+      state.reward_text = (document.getElementById('reward-input').value || '').trim() || state.reward_text;
+      if (Number.isFinite(newGoal) && newGoal >= 1 && newGoal <= 100) state.goal = newGoal;
+      const ratio = state.fireworks.length / state.goal;
+      state.milestones_hit = state.milestones_hit.filter(p => ratio >= p);
+      if (!goalReached()) stopCelebration();
+      saveState();
+      closeSettings();
+      render();
+    }
+
+    function toggleSound() {
+      state.sound_enabled = !state.sound_enabled;
+      saveState();
+      render();
+    }
+
+    // =====================================================================
+    // INIT
+    // =====================================================================
+    function initQuickReasons() {
+      const wrap = document.getElementById('quick-reasons');
+      wrap.innerHTML = '';
+      QUICK_REASONS.forEach(r => {
+        const chip = document.createElement('button');
+        chip.className = 'quick-chip';
+        chip.textContent = r;
+        chip.onclick = () => {
+          document.getElementById('reason-input').value = r;
+          confirmFirework();
+        };
+        wrap.appendChild(chip);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && document.getElementById('reason-modal').style.display === 'flex') {
+        e.preventDefault();
+        confirmFirework();
+      }
+      if (e.key === 'Escape') { closeReasonModal(); closeSettings(); closeDetail(); }
+    });
+
+    setInterval(() => renderGallery(), 30000);
+    setInterval(() => {
+      const streak = calcStreak();
+      const slot = document.getElementById('streak-slot');
+      const hasChip = slot.querySelector('.streak-chip');
+      if (streak >= 3 && !hasChip && !goalReached()) render();
+      else if (streak < 3 && hasChip) slot.innerHTML = '';
+    }, 5000);
+
+    initQuickReasons();
+    render();
+    if (goalReached()) celebrateGoal();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
